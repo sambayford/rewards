@@ -1,4 +1,55 @@
 <!DOCTYPE html>
+<!--
+  REWARD$ — kids' chore tracker
+  ==============================================================================
+  WHAT IT DOES
+    Parents add their kids, tap + / − to record chores done, and "cash out" a
+    kid's tally into pocket money. Each kid has their own $ rate per chore.
+    Cash-outs are logged in a History tab. Owed total is shown in the header.
+
+  HOW IT'S BUILT
+    One self-contained index.html (HTML + CSS + JS), no build step, hosted on
+    GitHub Pages. No service worker / manifest — it's a plain web page.
+    The Firebase SDK (compat build) is loaded from gstatic via <script> tags.
+
+  WHERE THE DATA LIVES
+    All chore data is stored in Firebase Firestore, NOT on the device, so
+    multiple parents on multiple devices see the same data in near real time.
+      - Project:  set in FIREBASE_CONFIG (in the script below)
+      - Document: families/shared  (single document; see FIRESTORE_DOC_PATH)
+      - Shape:    { kids: [ { id, name, icon, rate, tally,
+                              history: [ { id, date, points, amount } ] } ] }
+      - Owed amount is always derived (tally * rate), never stored.
+    Reads:  a Firestore onSnapshot listener keeps the screen in sync live.
+    Writes: saveToCloud() writes the whole document, debounced by 350ms so
+            rapid +/− taps batch into one write. It is last-write-wins on the
+            whole document (no per-field merge).
+    Offline: not supported — changes need a live connection to save.
+    Local storage: no app data is kept on the device. The only localStorage
+            use is a temporary key (rewards_email_for_signin) that remembers
+            your email between requesting and clicking an email sign-in link.
+    Backup: Settings → Export/Import saves/restores the data as a JSON file.
+
+  SIGN-IN AND ACCESS CONTROL
+    Sign-in methods: email + password, passwordless email link, and Google.
+    There is no sign-up in the app; email/password accounts are created in the
+    Firebase console (Authentication → Users → Add user).
+    The real gatekeeper is the Firestore security rules, which only allow the
+    approved email address(es) to read/write — not merely "any signed-in
+    user", because the email-link and Google methods auto-create accounts for
+    anyone. Never loosen the rules to just `request.auth != null`.
+
+  FORKING
+    The Firebase config is deliberately embedded (those values aren't secrets;
+    the Firestore rules are what protect the data). To run your own copy,
+    replace FIREBASE_CONFIG in the script — see the notes above it for the
+    Firebase setup and the rules to publish.
+
+  UPDATES
+    On load the app fetches index.html fresh and compares APP_VERSION; if a
+    newer version exists it offers to clear caches and reload. Bump
+    APP_VERSION and add a changelog entry for every behaviour change.
+-->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
